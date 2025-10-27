@@ -1,0 +1,56 @@
+package in.sp.main.controller;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.*;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.client.RestTemplate;
+
+import java.util.*;
+
+@RestController
+@RequestMapping("/api/ai")
+@CrossOrigin(origins = "*")
+public class AIController {
+
+    @Value("${gemini.api.key}")
+    private String apiKey;
+
+    @PostMapping("/ask")
+    public Map<String, String> askGemini(@RequestBody Map<String, String> request) {
+        String userMessage = request.get("message");
+
+        // Prepare request payload
+        Map<String, Object> textPart = new HashMap<>();
+        textPart.put("text", userMessage);
+
+        Map<String, Object> content = new HashMap<>();
+        content.put("parts", List.of(textPart));
+
+        Map<String, Object> requestBody = new HashMap<>();
+        requestBody.put("contents", List.of(content));
+
+        String url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=" + apiKey;
+
+        RestTemplate restTemplate = new RestTemplate();
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
+
+        Map response = restTemplate.postForObject(url, entity, Map.class);
+
+        String reply = "Sorry, something went wrong!";
+        try {
+            List<Map<String, Object>> candidates = (List<Map<String, Object>>) response.get("candidates");
+            Map<String, Object> firstCandidate = candidates.get(0);
+            Map<String, Object> contentMap = (Map<String, Object>) firstCandidate.get("content");
+            List<Map<String, Object>> parts = (List<Map<String, Object>>) contentMap.get("parts");
+            reply = parts.get(0).get("text").toString();
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+        Map<String, String> result = new HashMap<>();
+        result.put("reply", reply);
+        return result;
+    }
+}

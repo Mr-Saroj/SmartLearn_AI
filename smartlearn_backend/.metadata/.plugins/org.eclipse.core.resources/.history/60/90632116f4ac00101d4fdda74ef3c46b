@@ -1,0 +1,35 @@
+package in.sp.main.controller;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import java.util.HashMap;
+import java.util.Map;
+import in.sp.main.entity.Student;
+import in.sp.main.repository.StudentRepository;
+
+@RestController
+@RequestMapping("/api/student")
+@CrossOrigin(origins = "*")
+public class StudentController {
+
+    private final StudentRepository studentRepository;
+
+    public StudentController(StudentRepository studentRepository) {
+        this.studentRepository = studentRepository;
+    }
+
+    @PostMapping("/register")
+    public ResponseEntity<?> registerStudent(@RequestBody Student student) {
+        if (studentRepository.findByEmail(student.getEmail()).isPresent()) {
+            Map<String, String> response = new HashMap<>();
+            response.put("error", "Email already exists");
+            return ResponseEntity.badRequest().body(response);
+        }
+
+        studentRepository.save(student);
+        Map<String, String> response = new HashMap<>();
+        response.put("message", "Student registered successfully");
+        return ResponseEntity.ok(response);
+    }
+    
+}

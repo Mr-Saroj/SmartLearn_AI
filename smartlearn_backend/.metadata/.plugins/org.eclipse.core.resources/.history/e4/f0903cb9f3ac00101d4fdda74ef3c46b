@@ -1,0 +1,50 @@
+package in.sp.main.controller;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+
+import in.sp.main.entity.Teacher;
+import in.sp.main.repository.TeacherRepository;
+
+@RestController
+@RequestMapping("/api/teacher")
+@CrossOrigin(origins = "*")
+public class TeacherController {
+
+    private final TeacherRepository teacherRepository;
+
+    public TeacherController(TeacherRepository teacherRepository) {
+        this.teacherRepository = teacherRepository;
+    }
+
+    @PostMapping("/register")
+    public ResponseEntity<?> registerTeacher(@RequestBody Teacher teacher) {
+        if (teacherRepository.findByEmail(teacher.getEmail()).isPresent()) {
+            Map<String, String> response = new HashMap<>();
+            response.put("error", "Email already exists");
+            return ResponseEntity.badRequest().body(response);
+        }
+
+        teacherRepository.save(teacher);
+        Map<String, String> response = new HashMap<>();
+        response.put("message", "Teacher registered successfully");
+        return ResponseEntity.ok(response);
+    }
+    @PostMapping("/teacher/login")
+    public Map<String, String> loginTeacher(@RequestBody Teacher teacher) {
+        Map<String, String> response = new HashMap<>();
+        Optional<Teacher> existing = teacherRepo.findAll().stream()
+            .filter(t -> t.getEmail().equals(teacher.getEmail()) && t.getPassword().equals(teacher.getPassword()))
+            .findFirst();
+
+        if (existing.isPresent()) {
+            response.put("message", "Teacher login successful");
+        } else {
+            response.put("message", "Invalid email or password");
+        }
+        return response;
+    }
+}

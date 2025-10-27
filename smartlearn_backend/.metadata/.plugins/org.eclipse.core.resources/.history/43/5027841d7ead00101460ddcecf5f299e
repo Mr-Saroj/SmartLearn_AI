@@ -1,0 +1,59 @@
+package in.sp.main.service;
+
+import in.sp.main.entity.Course;
+import in.sp.main.entity.Lecture;
+import in.sp.main.repository.CourseRepository;
+import in.sp.main.repository.LectureRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.List;
+
+@Service
+public class LectureService {
+
+    @Autowired
+    private LectureRepository lectureRepository;
+
+    @Autowired
+    private CourseRepository courseRepository;
+
+    private final String UPLOAD_DIR = "uploads/lectures/";
+
+    public Lecture addLecture(String title, Integer number, Long teacherId, Long courseId, MultipartFile pdfFile) throws IOException {
+
+        // Ensure upload directory exists
+        File uploadDir = new File(UPLOAD_DIR);
+        if (!uploadDir.exists()) {
+            uploadDir.mkdirs();
+        }
+
+        // Save PDF file
+        String originalFilename = pdfFile.getOriginalFilename();
+        String fileName = System.currentTimeMillis() + "_" + originalFilename;
+        Path filePath = Paths.get(UPLOAD_DIR + fileName);
+        Files.write(filePath, pdfFile.getBytes());
+
+        // Get Course entity
+        Course course = courseRepository.findById(courseId)
+                .orElseThrow(() -> new RuntimeException("Course not found"));
+
+        Lecture lecture = new Lecture();
+        lecture.setTitle(title);
+        lecture.setNumber(number);
+        lecture.setTeacherId(teacherId);
+        lecture.setCourse(course);
+        lecture.setPdfFileName(fileName);
+
+        return lectureRepository.save(lecture);
+    }
+
+    public List<Lecture> getLecturesByCourse(Long courseId) {
+        return lectureRepository.findByCourseId(courseId);
+    }
+}

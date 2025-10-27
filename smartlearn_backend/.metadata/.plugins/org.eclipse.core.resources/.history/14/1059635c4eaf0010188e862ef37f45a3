@@ -1,0 +1,61 @@
+package in.sp.main.controller;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/ai")
+@CrossOrigin(origins = "*")
+public class AIController {
+
+    @Value("${gemini.api.key}")
+    private String apiKey;
+
+    private final String GEMINI_URL = "https://gemini.googleapis.com/v1/chat/completions";
+
+    @PostMapping("/ask")
+    public Map<String, String> askGemini(@RequestBody Map<String, String> request) {
+        String message = request.get("message");
+
+        WebClient client = WebClient.builder()
+                .baseUrl(GEMINI_URL)
+                .defaultHeader("Authorization", "Bearer " + apiKey)
+                .defaultHeader("Content-Type", "application/json")
+                .build();
+
+        // Payload to Gemini API
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("model", "gemini-2.5-pro");
+        payload.put("messages", List.of(Map.of("role", "user", "content", message)));
+
+        // Send request and block for response
+        Mono<Map> responseMono = client.post()
+                .bodyValue(payload)
+                .retrieve()
+                .bodyToMono(Map.class);
+
+        Map<String, Object> result = responseMono.block();
+        String reply = "Sorry, something went wrong!";
+
+        // Safely extract AI reply
+        if (result != null && result.get("choices") instanceof List) {
+            List<?> choices = (List<?>) result.get("choices");
+            if (!choices.isEmpty() && choices.get(0) instanceof Map) {
+                Map<?, ?> firstChoice = (Map<?, ?>) choices.get(0);
+                if (firstChoice.get("message") instanceof Map) {
+                    Map<?, ?> messageMap = (Map<?, ?>) firstChoice.get("message");
+                    Object content = messageMap.get("content");
+                    if (content != null) reply = content.toString();
+                }
+            }
+        }
+
+        return Map.of("reply", reply);
+    }
+}

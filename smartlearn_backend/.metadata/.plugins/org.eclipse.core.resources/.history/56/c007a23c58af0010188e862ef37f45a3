@@ -1,0 +1,68 @@
+package in.sp.main.service;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.*;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
+import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
+
+import java.util.*;
+
+@Service
+public class AIService {
+
+    @Value("${gemini.api.key}")
+    private String apiKey;
+
+    private final RestTemplate restTemplate;
+
+    public AIService() {
+        // RestTemplate with timeout
+        HttpComponentsClientHttpRequestFactory factory = new HttpComponentsClientHttpRequestFactory();
+        factory.setConnectTimeout(10000); // 10 seconds
+        factory.setReadTimeout(20000);    // 20 seconds
+        this.restTemplate = new RestTemplate(factory);
+    }
+
+    public String getReplyFromGemini(String userMessage) {
+        try {
+            Map<String, Object> textPart = new HashMap<>();
+            textPart.put("text", userMessage);
+
+            Map<String, Object> content = new HashMap<>();
+            content.put("parts", List.of(textPart));
+
+            Map<String, Object> requestBody = new HashMap<>();
+            requestBody.put("contents", List.of(content));
+
+            String url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + apiKey;
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+
+            HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
+
+            Map<String, Object> response = restTemplate.postForObject(url, entity, Map.class);
+
+            // Parse reply safely
+            if (response != null && response.containsKey("candidates")) {
+                List<Map<String, Object>> candidates = (List<Map<String, Object>>) response.get("candidates");
+                if (!candidates.isEmpty()) {
+                    Map<String, Object> firstCandidate = candidates.get(0);
+                    Map<String, Object> contentMap = (Map<String, Object>) firstCandidate.get("content");
+                    List<Map<String, Object>> parts = (List<Map<String, Object>>) contentMap.getOrDefault("parts", Collections.emptyList());
+                    if (!parts.isEmpty()) {
+                        Object text = parts.get(0).get("text");
+                        if (text != null) return text.toString();
+                    }
+                }
+            }
+
+            return "Gemini AI returned no content.";
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            return "Error connecting to Gemini AI: " + e.getMessage();
+        }
+    }
+}

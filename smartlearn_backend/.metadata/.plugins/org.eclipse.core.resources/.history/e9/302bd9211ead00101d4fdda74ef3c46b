@@ -1,0 +1,48 @@
+package in.sp.main.controller;
+
+import org.springframework.web.bind.annotation.*;
+import org.springframework.http.ResponseEntity;
+import java.util.List;
+import in.sp.main.entity.Course;
+import in.sp.main.repository.CourseRepository;
+
+@RestController
+@RequestMapping("/api/course")
+@CrossOrigin(origins = "*")
+public class CourseController {
+
+    private final CourseRepository courseRepository;
+
+    public CourseController(CourseRepository courseRepository) {
+        this.courseRepository = courseRepository;
+    }
+
+    // ✅ Add a new course
+    @PostMapping("/add")
+    public ResponseEntity<Course> addCourse(@RequestBody Course course) {
+        // Default enrollments = 0 for new course
+        if (course.getEnrollments() == null) {
+            course.setEnrollments(0);
+        }
+        Course savedCourse = courseRepository.save(course);
+        return ResponseEntity.ok(savedCourse);
+    }
+
+    // ✅ Get all courses for a teacher
+    @GetMapping("/teacher/{teacherId}")
+    public ResponseEntity<List<Course>> getCoursesByTeacher(@PathVariable Long teacherId) {
+        List<Course> courses = courseRepository.findByTeacherId(teacherId);
+        return ResponseEntity.ok(courses);
+    }
+
+    // ✅ Delete a course by ID
+    @DeleteMapping("/delete/{id}")
+    public ResponseEntity<String> deleteCourse(@PathVariable Long id) {
+        if (courseRepository.existsById(id)) {
+            courseRepository.deleteById(id);
+            return ResponseEntity.ok("Course deleted successfully");
+        } else {
+            return ResponseEntity.status(404).body("Course not found");
+        }
+    }
+}

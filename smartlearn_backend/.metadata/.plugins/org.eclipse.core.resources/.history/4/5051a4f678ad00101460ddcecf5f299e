@@ -1,0 +1,61 @@
+package in.sp.main.controller;
+
+import in.sp.main.entity.Lecture;
+import in.sp.main.repository.LectureRepository;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import java.io.File;
+import java.io.IOException;
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/lecture")
+@CrossOrigin(origins = "*")
+public class LectureController {
+
+    private final LectureRepository lectureRepository;
+
+    public LectureController(LectureRepository lectureRepository) {
+        this.lectureRepository = lectureRepository;
+    }
+
+    private final String uploadDir = "uploads/lectures/";
+
+    // Add lecture with title, number, courseId, teacherId, and PDF file
+    @PostMapping("/add")
+    public Lecture addLecture(@RequestParam String title,
+                              @RequestParam String number,
+                              @RequestParam Long courseId,
+                              @RequestParam Long teacherId,
+                              @RequestParam("pdfFile") MultipartFile pdfFile) throws IOException {
+
+        File folder = new File(uploadDir);
+        if (!folder.exists()) folder.mkdirs();
+
+        String filename = System.currentTimeMillis() + "_" + pdfFile.getOriginalFilename();
+        File dest = new File(uploadDir + filename);
+        pdfFile.transferTo(dest);
+
+        Lecture lecture = new Lecture();
+        lecture.setTitle(title);
+        lecture.setNumber(number); // Save lecture number
+        lecture.setCourseId(courseId);
+        lecture.setTeacherId(teacherId);
+        lecture.setPdfFileName(filename);
+
+        return lectureRepository.save(lecture);
+    }
+
+    // Get all lectures of a specific course
+    @GetMapping("/course/{courseId}")
+    public List<Lecture> getLecturesByCourse(@PathVariable Long courseId) {
+        return lectureRepository.findByCourseId(courseId);
+    }
+
+    // Serve PDF file
+    @GetMapping("/file/{filename}")
+    public byte[] getLecturePdf(@PathVariable String filename) throws IOException {
+        File file = new File(uploadDir + filename);
+        return java.nio.file.Files.readAllBytes(file.toPath());
+    }
+}

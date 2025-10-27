@@ -1,0 +1,63 @@
+package in.sp.main.controller;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
+
+import java.util.HashMap;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/ai")
+@CrossOrigin(origins = "*")
+public class AIController {
+
+    @Value("${gemini.api.key}")
+    private String apiKey;
+
+    // Updated Gemini Generative Language endpoint
+    private final String GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
+
+    @PostMapping("/ask")
+    public Map<String, String> askGemini(@RequestBody Map<String, String> request) {
+        String message = request.get("message");
+
+        WebClient client = WebClient.builder()
+                .baseUrl(GEMINI_URL)
+                .defaultHeader("Authorization", "Bearer " + apiKey)
+                .defaultHeader("Content-Type", "application/json")
+                .build();
+
+        // Payload for generateContent
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("prompt", message);
+        payload.put("temperature", 0.7);
+        payload.put("candidate_count", 1);
+
+        // Send request and block for response
+        Mono<Map> responseMono = client.post()
+                .bodyValue(payload)
+                .retrieve()
+                .bodyToMono(Map.class);
+
+        Map<String, Object> result = responseMono.block();
+        String reply = "Sorry, something went wrong!";
+
+        // Extract AI reply safely
+        if (result != null && result.get("candidates") instanceof Iterable) {
+            Iterable<?> candidates = (Iterable<?>) result.get("candidates");
+            for (Object c : candidates) {
+                if (c instanceof Map) {
+                    Object content = ((Map<?, ?>) c).get("content");
+                    if (content != null) {
+                        reply = content.toString();
+                        break;
+                    }
+                }
+            }
+        }
+
+        return Map.of("reply", reply);
+    }
+}

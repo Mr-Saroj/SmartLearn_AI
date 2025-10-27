@@ -1,0 +1,53 @@
+package in.sp.main.controller;
+
+import in.sp.main.entity.EnrolledCourse;
+import in.sp.main.repository.EnrolledCourseRepository;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.http.ResponseEntity;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/enrolled")
+@CrossOrigin(origins = "*")
+public class EnrolledCourseController {
+
+    private final EnrolledCourseRepository enrolledRepo;
+
+    public EnrolledCourseController(EnrolledCourseRepository enrolledRepo) {
+        this.enrolledRepo = enrolledRepo;
+    }
+
+    @PostMapping
+    public ResponseEntity<?> enrollCourse(@RequestBody EnrollRequest request) {
+        if (request.getStudentId() == null || request.getCourseId() == null) {
+            return ResponseEntity.badRequest().body("Student ID and Course ID required");
+        }
+
+        // Check if already enrolled
+        List<EnrolledCourse> existing = enrolledRepo.findByStudentId(request.getStudentId());
+        boolean already = existing.stream().anyMatch(e -> e.getCourseId().equals(request.getCourseId()));
+        if (already) return ResponseEntity.badRequest().body("Already enrolled in this course");
+
+        EnrolledCourse enrolled = new EnrolledCourse(request.getStudentId(), request.getCourseId());
+        enrolledRepo.save(enrolled);
+        return ResponseEntity.ok("Enrolled successfully");
+    }
+
+    @GetMapping("/{studentId}")
+    public ResponseEntity<List<EnrolledCourse>> getEnrolledCourses(@PathVariable Long studentId) {
+        List<EnrolledCourse> courses = enrolledRepo.findByStudentId(studentId);
+        return ResponseEntity.ok(courses);
+    }
+
+    // DTO
+    public static class EnrollRequest {
+        private Long studentId;
+        private Long courseId;
+
+        public Long getStudentId() { return studentId; }
+        public void setStudentId(Long studentId) { this.studentId = studentId; }
+        public Long getCourseId() { return courseId; }
+        public void setCourseId(Long courseId) { this.courseId = courseId; }
+    }
+}

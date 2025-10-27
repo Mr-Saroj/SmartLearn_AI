@@ -1,0 +1,37 @@
+package in.sp.main.controller;
+
+import org.springframework.web.bind.annotation.*;
+import org.springframework.http.ResponseEntity;
+import java.util.List;
+
+import in.sp.main.entity.EnrolledCourse;
+import in.sp.main.repository.EnrolledCourseRepository;
+
+@RestController
+@RequestMapping("/api/enroll")
+@CrossOrigin(origins = "*")
+public class EnrolledCourseController {
+
+    private final EnrolledCourseRepository enrolledCourseRepository;
+
+    public EnrolledCourseController(EnrolledCourseRepository enrolledCourseRepository) {
+        this.enrolledCourseRepository = enrolledCourseRepository;
+    }
+
+    // Enroll student in course
+    @PostMapping("/add")
+    public ResponseEntity<?> enrollCourse(@RequestBody EnrolledCourse enrolledCourse) {
+        // Prevent duplicate enrollment
+        if (enrolledCourseRepository.existsByStudentIdAndCourseId(enrolledCourse.getStudentId(), enrolledCourse.getCourseId())) {
+            return ResponseEntity.badRequest().body("Already enrolled in this course");
+        }
+        enrolledCourseRepository.save(enrolledCourse);
+        return ResponseEntity.ok("Enrolled successfully");
+    }
+
+    // Get all enrolled courses of a student
+    @GetMapping("/student/{studentId}")
+    public List<EnrolledCourse> getStudentCourses(@PathVariable Long studentId) {
+        return enrolledCourseRepository.findByStudentId(studentId);
+    }
+}

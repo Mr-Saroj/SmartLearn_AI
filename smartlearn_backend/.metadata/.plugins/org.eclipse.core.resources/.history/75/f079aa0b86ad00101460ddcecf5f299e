@@ -1,0 +1,80 @@
+package in.sp.main.controller;
+
+import in.sp.main.entity.Course;
+import in.sp.main.entity.Lecture;
+import in.sp.main.entity.Teacher;
+import in.sp.main.repository.CourseRepository;
+import in.sp.main.repository.TeacherRepository;
+import in.sp.main.service.LectureService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/lecture")
+public class LectureController {
+
+    @Autowired
+    private LectureService lectureService;
+
+    @Autowired
+    private CourseRepository courseRepository;
+
+    @Autowired
+    private TeacherRepository teacherRepository;
+
+    private final String uploadDir = "uploads/lectures"; // folder to save PDFs
+
+    @PostMapping("/add")
+    public ResponseEntity<?> addLecture(
+            @RequestParam("title") String title,
+            @RequestParam("number") Integer number,
+            @RequestParam("courseId") Long courseId,
+            @RequestParam("teacherId") Long teacherId,
+            @RequestParam("pdfFile") MultipartFile pdfFile
+    ) throws IOException {
+
+        Course course = courseRepository.findById(courseId).orElse(null);
+        Teacher teacher = teacherRepository.findById(teacherId).orElse(null);
+
+        if (course == null || teacher == null) {
+            return ResponseEntity.badRequest().body("Invalid course or teacher ID");
+        }
+
+        // Save PDF file
+        String fileName = System.currentTimeMillis() + "_" + pdfFile.getOriginalFilename();
+        File dir = new File(uploadDir);
+        if (!dir.exists()) dir.mkdirs();
+        File file = new File(dir, fileName);
+        pdfFile.transferTo(file);
+
+        // Save lecture to DB
+        Lecture lecture = lectureService.addLecture(title, number, fileName, course, teacher);
+
+        return ResponseEntity.ok(lecture);
+    }
+
+    @GetMapping("/course/{courseId}")
+    public ResponseEntity<List<Lecture>> getLecturesByCourse(@PathVariable Long courseId) {
+        Course course = courseRepository.findById(courseId).orElse(null);
+        if (course == null) return ResponseEntity.notFound().build();
+
+        List<Lecture> lectures = lectureService.getLecturesByCourse(course);
+        return ResponseEntity.ok(lectures);
+    }
+
+    @GetMapping("/file/{filename}")
+    public ResponseEntity<?> getPdfFile(@PathVariable String filename) throws IOException {
+        File file = new File(uploadDir, filename);
+        if (!file.exists()) return ResponseEntity.notFound().build();
+
+        return ResponseEntity.ok()
+                .header("Content-Disposition", "inline; filename=\"" + file.getName() + "\"")
+                .body(file);
+    }
+}

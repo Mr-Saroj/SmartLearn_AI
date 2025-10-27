@@ -1,0 +1,55 @@
+package in.sp.main.entity;
+
+import jakarta.persistence.*;
+
+@Entity
+@Table(name = "lecture")
+public class Lecture {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    private String title;
+
+    private Integer number;
+
+    @Column(name = "pdf_file_name")
+    private String pdfFileName;
+
+    @Column(name = "teacher_id")
+    private Long teacherId;
+
+    @ManyToOne
+    @JoinColumn(name = "course_id")
+    private Course course;
+
+    public Lecture() {}
+
+    public Lecture(String title, Integer number, String pdfFileName, Long teacherId, Course course) {
+        this.title = title;
+        this.number = number;
+        this.pdfFileName = pdfFileName;
+        this.teacherId = teacherId;
+        this.course = course;
+    }
+
+    // Getters & Setters
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+
+    public String getTitle() { return title; }
+    public void setTitle(String title) { this.title = title; }
+
+    public Integer getNumber() { return number; }
+    public void setNumber(Integer number) { this.number = number; }
+
+    public String getPdfFileName() { return pdfFileName; }
+    public void setPdfFileName(String pdfFileName) { this.pdfFileName = pdfFileName; }
+
+    public Long getTeacherId() { return teacherId; }
+    public void setTeacherId(Long teacherId) { this.teacherId = teacherId; }
+
+    public Course getCourse() { return course; }
+    public void setCourse(Course course) { this.course = course; }
+}

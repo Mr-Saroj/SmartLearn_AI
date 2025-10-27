@@ -1,0 +1,10 @@
+package in.sp.main.repository;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import in.sp.main.entity.EnrolledCourse;
+import java.util.List;
+
+public interface EnrolledCourseRepository extends JpaRepository<EnrolledCourse, Long> {
+    List<EnrolledCourse> findByStudentId(Long studentId);
+    boolean existsByStudentIdAndCourseId(Long studentId, Long courseId);
+}

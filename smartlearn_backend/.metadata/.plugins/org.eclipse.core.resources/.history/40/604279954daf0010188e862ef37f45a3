@@ -1,0 +1,63 @@
+package in.sp.main.controller;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
+
+import java.util.HashMap;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/ai")
+@CrossOrigin(origins = "*")
+public class AIController {
+
+    @Value("${gemini.api.key}") // Add this in application.properties
+    private String apiKey;
+
+    private final String GEMINI_URL = "https://gemini.googleapis.com/v1/chat/completions";
+
+    @PostMapping("/ask")
+    public Map<String, String> askGemini(@RequestBody Map<String, String> request) {
+        String message = request.get("message");
+
+        WebClient client = WebClient.builder()
+                .baseUrl(GEMINI_URL)
+                .defaultHeader("Authorization", "Bearer " + apiKey)
+                .defaultHeader("Content-Type", "application/json")
+                .build();
+
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("model", "gemini-2.5-pro"); // Gemini model
+        payload.put("messages", new Object[]{
+                new HashMap<String, String>() {{
+                    put("role", "user");
+                    put("content", message);
+                }}
+        });
+
+        Mono<Map> response = client.post()
+                .bodyValue(payload)
+                .retrieve()
+                .bodyToMono(Map.class);
+
+        Map<String, Object> result = response.block();
+
+        // Extract AI reply
+        String reply = "";
+        try {
+            var choices = (Iterable<Map<String, Object>>) result.get("choices");
+            for (Map<String, Object> choice : choices) {
+                Map<String, String> messageObj = (Map<String, String>) choice.get("message");
+                reply = messageObj.get("content");
+            }
+        } catch (Exception e) {
+            reply = "Sorry, something went wrong!";
+        }
+
+        Map<String, String> res = new HashMap<>();
+        res.put("reply", reply);
+        return res;
+    }
+}

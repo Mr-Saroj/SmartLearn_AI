@@ -1,0 +1,43 @@
+package in.sp.main.controller;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import java.util.*;
+import java.util.Optional;
+
+import in.sp.main.entity.Student;
+import in.sp.main.repository.StudentRepository;
+
+@RestController
+@RequestMapping("/api/student")
+@CrossOrigin(origins = "*")
+public class StudentController {
+
+    private final StudentRepository studentRepository;
+
+    public StudentController(StudentRepository studentRepository) {
+        this.studentRepository = studentRepository;
+    }
+
+    // Register
+    @PostMapping("/register")
+    public ResponseEntity<?> registerStudent(@RequestBody Student student) {
+        if (studentRepository.findByEmail(student.getEmail()).isPresent()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Email already exists"));
+        }
+        studentRepository.save(student);
+        return ResponseEntity.ok(Map.of("message", "Student registered successfully"));
+    }
+
+    // Login
+    @PostMapping("/login")
+    public ResponseEntity<?> loginStudent(@RequestBody Student student) {
+        Optional<Student> existing = studentRepository.findByEmail(student.getEmail());
+
+        if (existing.isPresent() && existing.get().getPassword().equals(student.getPassword())) {
+            return ResponseEntity.ok(Map.of("message", "Student login successful"));
+        } else {
+            return ResponseEntity.badRequest().body(Map.of("error", "Invalid email or password"));
+        }
+    }
+}

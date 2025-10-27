@@ -1,0 +1,76 @@
+package in.sp.main.controller;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.*;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.client.RestTemplate;
+
+import java.util.HashMap;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/ai")
+@CrossOrigin(origins = "*")
+public class AIController {
+
+    // Load your Gemini API key from application.properties
+    @Value("${gemini.api.key}")
+    private String apiKey;
+
+    // Gemini Generative Language endpoint
+    private final String GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
+
+    @PostMapping("/ask")
+    public Map<String, String> askGemini(@RequestBody Map<String, String> request) {
+        String message = request.get("message");
+
+        // Prepare RestTemplate
+        RestTemplate restTemplate = new RestTemplate();
+
+        // Prepare headers
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(apiKey);
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        // Prepare payload
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("prompt", message);
+        payload.put("temperature", 0.7);
+        payload.put("candidate_count", 1);
+
+        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(payload, headers);
+
+        String reply = "Sorry, something went wrong!";
+
+        try {
+            // Send POST request
+            ResponseEntity<Map> response = restTemplate.exchange(
+                    GEMINI_URL,
+                    HttpMethod.POST,
+                    entity,
+                    Map.class
+            );
+
+            Map<String, Object> result = response.getBody();
+
+            // Extract AI reply
+            if (result != null && result.get("candidates") instanceof Iterable) {
+                Iterable<?> candidates = (Iterable<?>) result.get("candidates");
+                for (Object c : candidates) {
+                    if (c instanceof Map) {
+                        Object content = ((Map<?, ?>) c).get("content");
+                        if (content != null) {
+                            reply = content.toString();
+                            break;
+                        }
+                    }
+                }
+            }
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+        return Map.of("reply", reply);
+    }
+}

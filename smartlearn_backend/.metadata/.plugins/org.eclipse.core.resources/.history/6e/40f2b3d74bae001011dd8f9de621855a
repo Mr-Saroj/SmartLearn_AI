@@ -1,0 +1,66 @@
+package in.sp.main.controller;
+
+import in.sp.main.entity.Course;
+import in.sp.main.entity.EnrolledCourse;
+import in.sp.main.repository.CourseRepository;
+import in.sp.main.repository.EnrolledCourseRepository;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.http.ResponseEntity;
+
+import java.util.List;
+import java.util.stream.Collectors;
+
+@RestController
+@RequestMapping("/api/enrolled")
+@CrossOrigin(origins = "*")
+public class EnrolledCourseController {
+
+    private final EnrolledCourseRepository enrolledRepo;
+    private final CourseRepository courseRepo;
+
+    public EnrolledCourseController(EnrolledCourseRepository enrolledRepo, CourseRepository courseRepo) {
+        this.enrolledRepo = enrolledRepo;
+        this.courseRepo = courseRepo;
+    }
+
+    // Enroll a student in a course
+    @PostMapping
+    public ResponseEntity<?> enrollCourse(@RequestBody EnrollRequest request) {
+        if (request.getStudentId() == null || request.getCourseId() == null) {
+            return ResponseEntity.badRequest().body("Student ID and Course ID required");
+        }
+
+        // Check if already enrolled
+        List<EnrolledCourse> existing = enrolledRepo.findByStudentId(request.getStudentId());
+        boolean already = existing.stream().anyMatch(e -> e.getCourseId().equals(request.getCourseId()));
+        if (already) return ResponseEntity.badRequest().body("Already enrolled in this course");
+
+        EnrolledCourse enrolled = new EnrolledCourse(request.getStudentId(), request.getCourseId());
+        enrolledRepo.save(enrolled);
+        return ResponseEntity.ok("Enrolled successfully");
+    }
+
+    // Get all courses enrolled by a student with full course details
+    @GetMapping("/student/{studentId}")
+    public ResponseEntity<List<Course>> getEnrolledCourses(@PathVariable Long studentId) {
+        List<EnrolledCourse> enrolled = enrolledRepo.findByStudentId(studentId);
+
+        List<Course> courses = enrolled.stream()
+                .map(e -> courseRepo.findById(e.getCourseId()).orElse(null))
+                .filter(c -> c != null)
+                .collect(Collectors.toList());
+
+        return ResponseEntity.ok(courses);
+    }
+
+    // DTO for enrollment request
+    public static class EnrollRequest {
+        private Long studentId;
+        private Long courseId;
+
+        public Long getStudentId() { return studentId; }
+        public void setStudentId(Long studentId) { this.studentId = studentId; }
+        public Long getCourseId() { return courseId; }
+        public void setCourseId(Long courseId) { this.courseId = courseId; }
+    }
+}
